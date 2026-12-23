@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the ardy-rocm project.
 
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import numpy as np
 import torch
 
 from ardy.skeleton.kinematics import batch_rigid_transform
+
+from .lbs import linear_blend_skin
 
 SKIN_NAME = "skin_standard.npz"
 
@@ -56,13 +59,7 @@ class CoreSkin:
             # lbs_weights: [..., V, W]
 
         affine_mat = (posed_transform @ bind_rig_transform_inv)[..., :3, :]  # [..., J, 3, 4]
-        vs = (
-            affine_mat[..., self.lbs_indices, :, :]
-            @ torch.concat([bind_vertices, torch.ones_like(bind_vertices[..., 0:1])], dim=-1)[..., None, :, None]
-        )  # [..., V, W, 3, 1]
-        ws = lbs_weights[..., None, None]
-        resv = (vs * ws).sum(dim=-3).squeeze(-1)  # [..., V, 3]
-        return resv
+        return linear_blend_skin(affine_mat, bind_vertices, self.lbs_indices, lbs_weights)
 
     def skin(self, joint_rotmat, joint_pos, rot_is_global=False):
         """

@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the ardy-rocm project.
 
 """Soma skeleton skinning for visualization (SOMASkeleton30 / SOMASkeleton77)."""
 
@@ -12,6 +13,8 @@ from ardy.assets import skeleton_asset_path
 from ardy.skeleton import SOMASkeleton30, SOMASkeleton77
 from ardy.skeleton.kinematics import batch_rigid_transform
 from ardy.skeleton.transforms import global_rots_to_local_rots
+
+from .lbs import linear_blend_skin
 
 SKEL_PATH = "somaskel77"
 SKIN_NAME = "skin_standard.npz"
@@ -64,13 +67,7 @@ class SOMASkin:
             lbs_weights = lbs_weights.unsqueeze(0)
 
         affine_mat = (posed_transform @ bind_rig_transform_inv)[..., :3, :]
-        vs = (
-            affine_mat[..., self.lbs_indices, :, :]
-            @ torch.concat([bind_vertices, torch.ones_like(bind_vertices[..., 0:1])], dim=-1)[..., None, :, None]
-        )
-        ws = lbs_weights[..., None, None]
-        resv = (vs * ws).sum(dim=-3).squeeze(-1)
-        return resv
+        return linear_blend_skin(affine_mat, bind_vertices, self.lbs_indices, lbs_weights)
 
     def skin(self, joint_rotmat, joint_pos, rot_is_global=False):
         """
