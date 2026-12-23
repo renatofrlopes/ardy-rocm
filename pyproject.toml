@@ -1,3 +1,4 @@
+# Modified for ROCm support by the ardy-rocm project.
 [build-system]
 requires = ["setuptools>=61.0", "cmake>=3.15"]
 build-backend = "setuptools.build_meta"
@@ -64,6 +65,9 @@ trt = [
 all = [
   "ardy[demo,trt]",
 ]
+test = [
+  "pytest>=8",
+]
 
 [tool.setuptools]
 include-package-data = true
@@ -82,3 +86,11 @@ extend-select = ["I001"]  # Enable import sorting
 known-first-party = ["ardy"]
 known-third-party = ["torch", "numpy", "transformers", "tqdm"]
 force-sort-within-sections = false
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+markers = [
+  "gpu: needs a ROCm/CUDA GPU",
+  "slow: loads full models from Hugging Face",
+]

@@ -1,0 +1,12 @@
+# AMD ROCm 7.2.1 for Windows: runtime SDK + PyTorch wheels (Python 3.12 x64 only).
+# Source: https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/
+# Never install torch from PyPI into the ROCm venv: it would replace these with a CPU/CUDA build.
+https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/rocm_sdk_core-7.2.1-py3-none-win_amd64.whl
+https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/rocm_sdk_devel-7.2.1-py3-none-win_amd64.whl
+https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/rocm_sdk_libraries_custom-7.2.1-py3-none-win_amd64.whl
+https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/rocm-7.2.1.tar.gz
+https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/torch-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl
+https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/torchvision-0.24.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl
+https://repo.radeon.com/rocm/windows/rocm-rel-7.2.1/torchaudio-2.9.1%2Brocm7.2.1-cp312-cp312-win_amd64.whl
+# Optional 8-bit / 4-bit text encoder on the GPU (TEXT_ENCODER_QUANT). 0.51 ships the ROCm 7.2 library for Windows.
+bitsandbytes==0.51.0
