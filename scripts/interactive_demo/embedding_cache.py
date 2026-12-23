@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the ardy-rocm project.
 
 """Disk-backed cache for text-prompt embeddings.
 
@@ -46,21 +47,25 @@ class EmbeddingCache:
         self,
         cache_dir: str = DEFAULT_CACHE_DIR,
         max_mem_entries: int = DEFAULT_MAX_MEM_ENTRIES,
+        namespace: str = "",
     ) -> None:
         self.cache_dir = cache_dir
+        self.namespace = namespace
         self.max_mem_entries = max_mem_entries
         self._lock = threading.Lock()
         self._mem_cache: "OrderedDict[str, np.ndarray]" = OrderedDict()
         self._dir_ready = False  # cache_dir created lazily, on first disk write
 
-    @staticmethod
-    def _make_key(text: str) -> str:
+    def _make_key(self, text: str) -> str:
         # Keyed on the raw prompt text only. The text encoder is shared
         # across every loaded model, and entries are always stored as
         # float32 regardless of the encoder's current precision — serving a
         # float32-stored embedding under either the bf16 or fp32 dropdown
         # setting is acceptable for this demo, so the key doesn't need to
-        # encode device/dtype.
+        # encode device/dtype. 8-bit / 4-bit encoders do produce different
+        # embeddings, so they get their own namespace.
+        if self.namespace:
+            text = f"{self.namespace}\0{text}"
         return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
     def _entry_path(self, key: str) -> str:
@@ -213,7 +218,11 @@ class CachedTextEncoder:
         max_mem_entries: int = DEFAULT_MAX_MEM_ENTRIES,
     ) -> None:
         self.encoder = encoder
-        self.cache = EmbeddingCache(cache_dir=cache_dir, max_mem_entries=max_mem_entries)
+        self.cache = EmbeddingCache(
+            cache_dir=cache_dir,
+            max_mem_entries=max_mem_entries,
+            namespace=getattr(encoder, "quant", None) or "",
+        )
         self._device, self._dtype = _probe_device_dtype(encoder)
 
     def __call__(self, texts):

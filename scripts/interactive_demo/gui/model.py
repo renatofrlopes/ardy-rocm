@@ -1,8 +1,17 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the ardy-rocm project.
 
 """Interactive-demo GUI: Model tab (split from create_gui)."""
 
+from ardy.backend import is_rocm
+
+from ..accel import (
+    acceleration_options,
+    has_triton,
+    initial_acceleration,
+    text_encoder_choices,
+)
 from ..common import *  # noqa: F401,F403
 
 
@@ -72,21 +81,12 @@ class GuiModelMixin:
 
             g.gui_compile_mode = client.gui.add_dropdown(
                 "Acceleration",
-                options=[
-                    "None",
-                    "ONNX-TRT (fp16)",
-                    "ONNX-TRT (fp32)",
-                    "torch.compile",
-                ],
-                initial_value="ONNX-TRT (fp16)" if self.compile_model else "None",
+                options=acceleration_options(rocm=is_rocm(), triton=has_triton()),
+                initial_value=initial_acceleration(self.compile_model, rocm=is_rocm()),
             )
-            _text_encoder_options = [
-                "cuda / bfloat16",
-                "cuda / float32",
-                "cpu / bfloat16",
-                "cpu / float32",
-            ]
-            _text_encoder_initial = "cuda / bfloat16" if torch.cuda.is_available() else "cpu / bfloat16"
+            _text_encoder_options, _text_encoder_initial = text_encoder_choices(
+                self.text_encoder, has_gpu=torch.cuda.is_available()
+            )
             g.gui_text_encoder_mode = client.gui.add_dropdown(
                 "Text Encoder",
                 options=_text_encoder_options,

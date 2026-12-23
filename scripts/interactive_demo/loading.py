@@ -1,10 +1,12 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the ardy-rocm project.
 
 """Part of InteractiveTimelineDemo (split for readability)."""
 
 from ardy.assets import skeleton_asset_path
 
+from .accel import restore_on_failure
 from .common import *  # noqa: F401,F403
 
 
@@ -220,78 +222,77 @@ class ModelLoadingMixin:
             # Acceleration is an optimization — if it fails (e.g. a TensorRT
             # engine cached by another TensorRT version, driver issues), fall
             # back to the plain PyTorch model instead of aborting the load.
-            orig_denoiser = model.denoiser
             try:
-                if compile_mode.startswith("ONNX-TRT"):
-                    engines_dir = os.path.join(model_dir, "engines")
-                    # Max tokens formerly exposed via the (removed) "TRT Max Tokens"
-                    # GUI control; the engine capacity is exactly the per-step
-                    # window budget.
-                    max_tok = session.max_window_len // patch
-                    # FP16 vs FP32 comes from the acceleration mode; precision is
-                    # encoded in the engine filename so both can coexist / be reused.
-                    from export_onnx import engine_path
+                with restore_on_failure(model):
+                    if compile_mode.startswith("ONNX-TRT"):
+                        engines_dir = os.path.join(model_dir, "engines")
+                        # Max tokens formerly exposed via the (removed) "TRT Max Tokens"
+                        # GUI control; the engine capacity is exactly the per-step
+                        # window budget.
+                        max_tok = session.max_window_len // patch
+                        # FP16 vs FP32 comes from the acceleration mode; precision is
+                        # encoded in the engine filename so both can coexist / be reused.
+                        from export_onnx import engine_path
 
-                    fp16 = "fp32" not in compile_mode
-                    denoiser_trt_path = engine_path(engines_dir, "denoiser", max_tok, fp16)
-                    decoder_trt_path = engine_path(engines_dir, "decoder", max_tok, fp16)
+                        fp16 = "fp32" not in compile_mode
+                        denoiser_trt_path = engine_path(engines_dir, "denoiser", max_tok, fp16)
+                        decoder_trt_path = engine_path(engines_dir, "decoder", max_tok, fp16)
 
-                    # Export and build TRT engines if they don't exist yet
-                    if not os.path.exists(denoiser_trt_path) or not os.path.exists(decoder_trt_path):
-                        from export_onnx import (
-                            build_trt_engine,
-                            export_decoder_onnx,
-                            export_denoiser_onnx,
+                        # Export and build TRT engines if they don't exist yet
+                        if not os.path.exists(denoiser_trt_path) or not os.path.exists(decoder_trt_path):
+                            from export_onnx import (
+                                build_trt_engine,
+                                export_decoder_onnx,
+                                export_denoiser_onnx,
+                            )
+
+                            os.makedirs(engines_dir, exist_ok=True)
+                            denoiser_onnx = os.path.join(engines_dir, "denoiser.onnx")
+                            decoder_onnx = os.path.join(engines_dir, "decoder.onnx")
+
+                            _progress("Exporting model to TensorRT (ONNX export)...")
+                            export_denoiser_onnx(model.denoiser, model_cfg, denoiser_onnx, num_tokens=max_tok)
+                            export_decoder_onnx(model.autoencoder, decoder_onnx, num_tokens=max_tok)
+
+                            _progress(f"Building TensorRT engines ({'fp16' if fp16 else 'fp32'}, max tokens {max_tok})...")
+                            build_trt_engine(denoiser_onnx, denoiser_trt_path, max_tokens=max_tok, fp16=fp16)
+                            build_trt_engine(decoder_onnx, decoder_trt_path, max_tokens=max_tok, fp16=fp16)
+                            print("TRT engines built.")
+
+                        from ardy.model.trt import (
+                            TRTAutoencoder,
+                            TRTCFGDenoiser,
+                            TRTDecoder,
                         )
 
-                        os.makedirs(engines_dir, exist_ok=True)
-                        denoiser_onnx = os.path.join(engines_dir, "denoiser.onnx")
-                        decoder_onnx = os.path.join(engines_dir, "decoder.onnx")
-
-                        _progress("Exporting model to TensorRT (ONNX export)...")
-                        export_denoiser_onnx(model.denoiser, model_cfg, denoiser_onnx, num_tokens=max_tok)
-                        export_decoder_onnx(model.autoencoder, decoder_onnx, num_tokens=max_tok)
-
-                        _progress(f"Building TensorRT engines ({'fp16' if fp16 else 'fp32'}, max tokens {max_tok})...")
-                        build_trt_engine(denoiser_onnx, denoiser_trt_path, max_tokens=max_tok, fp16=fp16)
-                        build_trt_engine(decoder_onnx, decoder_trt_path, max_tokens=max_tok, fp16=fp16)
-                        print("TRT engines built.")
-
-                    from ardy.model.trt import (
-                        TRTAutoencoder,
-                        TRTCFGDenoiser,
-                        TRTDecoder,
-                    )
-
-                    _progress("Loading TensorRT engines for accelerated inference...")
-                    trt_cfg_denoiser = TRTCFGDenoiser(
-                        denoiser_trt_path,
-                        model.denoiser,
-                        num_frames_per_token=session.num_frames_per_token,
-                        num_tokens=max_tok,
-                        num_text_tokens=1,
-                    )
-                    trt_decoder = TRTDecoder(
-                        decoder_trt_path,
-                        decoder_output_dim=model.autoencoder.motion_rep.motion_rep_dim,
-                        num_tokens=max_tok,
-                        num_frames_per_token=session.num_frames_per_token,
-                    )
-                    model.denoiser = trt_cfg_denoiser
-                    # Use set_autoencoder so the hybrid converter (which owns the
-                    # detokenize path) also points at the TRT decoder — a plain
-                    # ``model.autoencoder = ...`` would not reach it.
-                    model.set_autoencoder(TRTAutoencoder(trt_decoder, model.autoencoder))
-                    print("TRT engines loaded.")
-                else:  # torch.compile
-                    _progress("Compiling model (torch.compile) and warming up...")
-                    model.compile_denoiser()
-                    model.warmup()
+                        _progress("Loading TensorRT engines for accelerated inference...")
+                        trt_cfg_denoiser = TRTCFGDenoiser(
+                            denoiser_trt_path,
+                            model.denoiser,
+                            num_frames_per_token=session.num_frames_per_token,
+                            num_tokens=max_tok,
+                            num_text_tokens=1,
+                        )
+                        trt_decoder = TRTDecoder(
+                            decoder_trt_path,
+                            decoder_output_dim=model.autoencoder.motion_rep.motion_rep_dim,
+                            num_tokens=max_tok,
+                            num_frames_per_token=session.num_frames_per_token,
+                        )
+                        model.denoiser = trt_cfg_denoiser
+                        # Use set_autoencoder so the hybrid converter (which owns the
+                        # detokenize path) also points at the TRT decoder — a plain
+                        # ``model.autoencoder = ...`` would not reach it.
+                        model.set_autoencoder(TRTAutoencoder(trt_decoder, model.autoencoder))
+                        print("TRT engines loaded.")
+                    else:  # torch.compile
+                        _progress("Compiling model (torch.compile) and warming up...")
+                        model.compile_denoiser()
+                        model.warmup()
             except Exception as e:
                 import traceback
 
                 traceback.print_exc()
-                model.denoiser = orig_denoiser
                 _progress(f"{compile_mode} acceleration failed ({e}); continuing without acceleration.")
 
         print(f"Model loaded successfully for client {client_id}!")
