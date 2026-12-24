@@ -1,3 +1,9 @@
+> [!NOTE]
+> **This is ardy-rocm, an unofficial fork that runs ARDY on AMD Radeon GPUs** (native Windows, ROCm 7.2.1;
+> tested on RX 9070). For setup and launch instructions see **[README_ROCM.md](README_ROCM.md)**.
+> It is not affiliated with or endorsed by NVIDIA or AMD. The original project is
+> [nv-tlabs/ardy](https://github.com/nv-tlabs/ardy); the rest of this page is its README.
+
 # ARDY: Autoregressive Diffusion with Hybrid Representation for Interactive Human Motion Generation
 
 <p align="center">
