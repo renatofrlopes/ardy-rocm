@@ -1,0 +1,80 @@
+name: Bug report
+description: Something in the ROCm port does not work
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is an unofficial port of ARDY to AMD GPUs on Windows. Please look at
+        [Known limits and troubleshooting](https://github.com/renatofrlopes/ardy-rocm/blob/main/README_ROCM.md#known-limits-and-troubleshooting) first.
+        If the problem also happens with the original project on an NVIDIA GPU, report it to [nv-tlabs/ardy](https://github.com/nv-tlabs/ardy/issues) instead.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options:
+        - Setup (setup_venv.ps1)
+        - Interactive demo (start_demo.ps1)
+        - Command line (generate.ps1)
+        - Viewer (visualize.ps1)
+        - Benchmark or tests
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+      description: For wrong-looking motion or meshes, a screenshot or short video helps.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the exact command, and the prompt and seed if it is about a motion.
+      placeholder: |
+        1. powershell -ExecutionPolicy Bypass -File rocm\start_demo.ps1
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: backend
+    attributes:
+      label: GPU line
+      description: The line that the launchers print first. If setup did not finish, write your graphics card's name.
+      placeholder: torch 2.9.1+rocm7.2.1 | HIP 7.2... | AMD Radeon RX 9070 (gfx1201)
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: Windows version, AMD driver version and RAM
+      placeholder: Windows 11 25H2, Adrenalin 26.x, 32 GB
+    validations:
+      required: true
+  - type: dropdown
+    id: model
+    attributes:
+      label: Model
+      options:
+        - Core
+        - SOMA
+        - G1
+        - Not related to a model
+  - type: dropdown
+    id: acceleration
+    attributes:
+      label: Acceleration (demo only)
+      description: The setting on the demo's Model tab. If you can, check whether "None" has the same problem.
+      options:
+        - Half precision (fp16), the default
+        - ONNX Runtime
+        - None (full precision)
+        - torch.compile
+  - type: textarea
+    id: log
+    attributes:
+      label: Console output
+      description: From the start of the command to the error. Issues are public, so remove user names, access tokens and anything else private.
+      render: text

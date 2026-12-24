@@ -24,8 +24,8 @@ Each carries the line `# Modified for ROCm support by the ardy-rocm project.`
 ## Files added
 
 `ardy/_compat.py`, `ardy/backend.py`, `ardy/viz/lbs.py`, `ardy/model/precision.py`, `ardy/model/ort_engine.py`,
-`ardy/model/llm2vec/quantize.py`, `scripts/ort_models.py`, `scripts/interactive_demo/accel.py`, `rocm/*`, `tests/*`, `.github/workflows/cpu-tests.yml`, `README_ROCM.md`,
-this file, and `docs/superpowers/plans/2026-12-23-ardy-rocm-windows-port.md`.
+`ardy/model/llm2vec/quantize.py`, `scripts/ort_models.py`, `scripts/interactive_demo/accel.py`, `rocm/*`, `tests/*`, `.github/workflows/cpu-tests.yml`,
+`.github/ISSUE_TEMPLATE/bug_report.yml`, `README_ROCM.md`, this file, and `docs/superpowers/plans/2026-12-23-ardy-rocm-windows-port.md`.
 
 ## Credits
 
