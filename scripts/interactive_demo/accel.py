@@ -56,7 +56,7 @@ def restore_on_failure(model):
         raise
 
 
-# One generation step, with margin. Slowest p95 on an RX 9070: 174 ms in half precision, 660 ms in full.
+# One generation step, with margin. Slowest p95 on an RX 9070: 193 ms in half precision, 660 ms in full.
 FAST_BUDGET_SECONDS = 0.2
 SLOW_BUDGET_SECONDS = 0.7
 UPSTREAM_TRIGGER_FRAMES = 4  # DEFAULT_REPLAN_TRIGGER_THRESH

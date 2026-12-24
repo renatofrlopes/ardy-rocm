@@ -243,7 +243,7 @@ def test_initial():
 
 **Run only if Task 6's gate says so.** Skipped at first (see Task 6), then built on request.
 
-**Outcome (2026-12-24, RX 9070):** in fp32, 11 to 17% less time per step than PyTorch fp16 in normal playback and about level in the longest window, with joints within 0.1 mm of full precision on average. That is below Step 9's 20% limit, so it is offered in the demo when installed but is not the default. In fp16 it is no faster in normal playback and unreliable, so it is only available in the benchmark. A second, smaller denoiser engine (Step 7) was needed; Step 8 was not.
+**Outcome (2026-12-24, RX 9070):** in fp32, over four runs per model without Unreal running, 22 to 28% (Core) and 12 to 26% (SOMA) less time per step than PyTorch fp16 in normal playback; in the longest window, 6 to 10% less on Core and between 8% less and 14% more on SOMA. Joints are within 0.1 mm of full precision on average. Only Core in normal playback clears Step 9's 20% limit every time, so it is offered in the demo when installed but is not the default. In fp16 it is slower than fp32 in normal playback and unreliable, so it is only available in the benchmark. A second, smaller denoiser engine (Step 7) was needed; Step 8 was not.
 
 Upstream already does the hard parts. `scripts/export_onnx.py` exports the denoiser (guidance included) and decoder to ONNX, and `TRTCFGDenoiser`, `TRTDecoder` and `TRTAutoencoder` in `ardy/model/trt.py` pad every input to one fixed size and slice the result back. They use the engine only through `infer(...)` and `output_names`, so a different engine can sit underneath.
 

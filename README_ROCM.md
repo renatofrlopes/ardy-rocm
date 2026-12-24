@@ -29,7 +29,7 @@ several runs on a PC in normal use; timings vary with the card's clocks and othe
 
 | Precision | Shortest history, median | Longest history, median | Slowest p95 |
 |---|---|---|---|
-| Half (demo default) | about 110 ms | 120 to 135 ms | 174 ms |
+| Half (demo default) | 95 to 130 ms | 115 to 155 ms | 193 ms |
 | Full | 150 to 320 ms | 260 to 630 ms | 660 ms |
 
 In the demo, SOMA played for a minute at 29 of 30 fps
@@ -106,18 +106,22 @@ The command line always generates at full precision.
 
 ### Half precision or ONNX Runtime?
 
-Median step times, measured alternately in one run on the RX 9070 with pauses between steps as during playback. The difference is the
-average distance between joints and full-precision PyTorch over 16 seeds.
+Median step times, measured alternately in one run per model on the RX 9070, with no other heavy programs open and
+pauses between steps as during playback. The difference is the average distance between joints and full-precision
+PyTorch over 16 seeds.
 
 | | Core: normal / longest window | SOMA: normal / longest window | Joint difference: Core / SOMA |
 |---|---|---|---|
-| PyTorch, fp32 (*None*) | 158 / 288 ms | 160 / 374 ms | 0 / 0 mm |
-| PyTorch, fp16 (default) | 111 / 129 ms | 109 / 137 ms | 2.5 / 1.9 mm |
-| ONNX Runtime, fp32 | 93 / 116 ms | 97 / 145 ms | 0.06 / 0.03 mm |
-| ONNX Runtime, fp16 (not offered) | 100 / 117 ms | 95 / 112 ms | 105 / 5 mm |
+| PyTorch, fp32 (*None*) | 156 / 283 ms | 168 / 367 ms | 0 / 0 mm |
+| PyTorch, fp16 (default) | 118 / 133 ms | 124 / 142 ms | 2.5 / 1.9 mm |
+| ONNX Runtime, fp32 | 92 / 120 ms | 92 / 141 ms | 0.06 / 0.03 mm |
+| ONNX Runtime, fp16 (not offered) | 95 / 107 ms | 105 / 115 ms | 105 / 5 mm |
 
 *Normal* is playback without waypoints; the longest window is 10 s. ONNX Runtime is the choice for full-precision
-motion in real time. It is not the default because it is only 11 to 17% faster in normal playback (over two runs), and uses about 1.5 GB more VRAM.
+motion in real time. Over four runs per model it took 22 to 28% less time than the default in normal playback on Core
+and 12 to 26% less on SOMA. In the longest window it took 6 to 10% less on Core, and between 8% less and 14% more on
+SOMA. It is not the default because the gain is not consistent, it needs an extra install, and it uses about 1.5 GB
+more VRAM.
 With fp16 it is unreliable: some of Core's attention scores exceed the fp16 range, and one seed moved joints by 1 m.
 `rocm\benchmark_step.py --onnx fp32` (or `fp16`) repeats the timings.
 
