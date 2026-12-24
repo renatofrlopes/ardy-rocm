@@ -55,14 +55,16 @@ def restore_on_failure(model):
         raise
 
 
-# One generation step, with margin: p95 is up to 148 ms on an RX 9070 in half precision.
-ROCM_STEP_BUDGET_SECONDS = 0.2
+# One generation step, with margin. Slowest p95 on an RX 9070: 174 ms in half precision, 660 ms in full.
+HALF_PRECISION_BUDGET_SECONDS = 0.2
+FULL_PRECISION_BUDGET_SECONDS = 0.7
 UPSTREAM_TRIGGER_FRAMES = 4  # DEFAULT_REPLAN_TRIGGER_THRESH
 
 
-def replan_frames(fps: float, rocm: bool) -> tuple[int, int] | None:
+def replan_frames(fps: float, rocm: bool, half_precision: bool) -> tuple[int, int] | None:
     """(replan buffer, replan trigger threshold) for a model, or None to keep the demo's defaults."""
     if not rocm:
         return None
-    buffer = math.ceil(ROCM_STEP_BUDGET_SECONDS * fps - 1e-6) - 1
+    budget = HALF_PRECISION_BUDGET_SECONDS if half_precision else FULL_PRECISION_BUDGET_SECONDS
+    buffer = math.ceil(budget * fps - 1e-6) - 1
     return buffer, max(buffer, UPSTREAM_TRIGGER_FRAMES)

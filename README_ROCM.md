@@ -24,15 +24,15 @@ ROCm 7.2.1 supports should work, but are untested.
 
 ### Speed
 
-Time for one generation step (10 denoising steps, 2 s of motion), from `rocm\benchmark_step.py`. The slowest case
-is the longest history, with pauses between steps as during playback:
+Time for one generation step (10 denoising steps, 2 s of motion), from `rocm\benchmark_step.py`. The ranges cover
+several runs on a PC in normal use; timings vary with the card's clocks and other programs.
 
-| Model | Half precision (demo default): median / p95 | Slowest case, p95 |
-|---|---|---|
-| Core | 108 / 111 ms | 141 ms |
-| SOMA | 108 / 111 ms | 148 ms |
+| Precision | Shortest history, median | Longest history, median | Slowest p95 |
+|---|---|---|---|
+| Half (demo default) | about 110 ms | 120 to 135 ms | 174 ms |
+| Full | 150 to 320 ms | 260 to 630 ms | 660 ms |
 
-At full precision, the longest histories took 500 to 660 ms. In the demo, SOMA played for a minute at 29 of 30 fps
+In the demo, SOMA played for a minute at 29 of 30 fps
 with steps of about 130 ms. The first step of a session, or the first with a constraint, takes longer while the GPU
 kernels load, and can cause one short pause. The demo process used about 11 GB of VRAM with the 8-bit text encoder.
 
@@ -87,16 +87,16 @@ The launchers load `rocm\ardy_env.ps1`, which changes only that PowerShell proce
   Embeddings stay close to full precision (cosine above 0.99), but the same seed can give a somewhat different
   motion. For upstream's precision, set `$env:TEXT_ENCODER_DEVICE = "cpu"` before launching.
   `TEXT_ENCODER_QUANT=4bit` uses less VRAM and is less accurate.
-- **`PYTHONUTF8=1`** and **`PYTORCH_ALLOC_CONF=expandable_segments:True`**.
+- **`PYTHONUTF8=1`**, **`PYTHONUNBUFFERED=1`** and **`PYTORCH_ALLOC_CONF=expandable_segments:True`**.
 
 ## Demo settings on ROCm
 
 - **Acceleration** (Model tab): *Half precision (fp16)* is the default. It moves joints by about 3 mm on average
   compared with full precision; some seeds differ more. Choose *None* and press **Load Model** for full precision.
   *torch.compile* appears only when Triton is installed, and is untested here.
-- **Replan Buffer** is raised to about 0.2 s of frames, because a step takes longer than upstream's one or two
-  frames. A new prompt or waypoint therefore takes effect up to 0.2 s later. With *None*, raise it further
-  (about 20 frames for SOMA) to avoid jumps.
+- **Replan Buffer** and **Replan Trigger Thresh** are set on every model load to cover one step: 0.2 s of frames in
+  half precision, 0.7 s otherwise. A new prompt or waypoint takes effect that much later. If playback jumps or
+  pauses, raise both.
 
 The command line always generates at full precision.
 

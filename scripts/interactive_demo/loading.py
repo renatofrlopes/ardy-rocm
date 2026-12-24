@@ -202,12 +202,6 @@ class ModelLoadingMixin:
 
         session.gui_elements.gui_waypoint_interval.value = 3 * model_fps
 
-        # A step takes longer on ROCm than upstream's one-frame buffer allows for.
-        frames = replan_frames(model_fps, rocm=is_rocm())
-        if frames is not None:
-            session.gui_elements.gui_replan_buffer_size.value = frames[0]
-            session.gui_elements.gui_replan_trigger_thresh.value = frames[1]
-
         # Update timeline fps
         if hasattr(session.client, "timeline"):
             session.client.timeline._fps = model_fps
@@ -225,6 +219,7 @@ class ModelLoadingMixin:
 
         # Optionally accelerate inference with TRT engines or torch.compile
         compile_mode = session.gui_elements.gui_compile_mode.value
+        half_precision = False
         if compile_mode != "None":
             # Acceleration is an optimization — if it fails (e.g. a TensorRT
             # engine cached by another TensorRT version, driver issues), fall
@@ -296,6 +291,7 @@ class ModelLoadingMixin:
                         from ardy.model.precision import use_half_precision_transformers
 
                         use_half_precision_transformers(model)
+                        half_precision = True
                     else:  # torch.compile
                         _progress("Compiling model (torch.compile) and warming up...")
                         model.compile_denoiser()
@@ -305,6 +301,12 @@ class ModelLoadingMixin:
 
                 traceback.print_exc()
                 _progress(f"{compile_mode} acceleration failed ({e}); continuing without acceleration.")
+
+        # A step takes longer on ROCm than upstream's one-frame buffer allows for.
+        frames = replan_frames(model_fps, rocm=is_rocm(), half_precision=half_precision)
+        if frames is not None:
+            session.gui_elements.gui_replan_buffer_size.value = frames[0]
+            session.gui_elements.gui_replan_trigger_thresh.value = frames[1]
 
         print(f"Model loaded successfully for client {client_id}!")
         return model

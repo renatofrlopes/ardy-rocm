@@ -1,5 +1,6 @@
 """rocm/ardy_env.ps1 must pick the discrete GPU and choose a text encoder that fits it."""
 
+import json
 import os
 import subprocess
 import sys
@@ -122,3 +123,50 @@ def test_launcher_fails_when_venv_missing(tmp_path, launcher):
     )
     assert result.returncode != 0
     assert "setup_venv.ps1" in " ".join((result.stdout + result.stderr).split())
+
+
+ROCM_DIR = Path(__file__).resolve().parents[1] / "rocm"
+
+
+def run_powershell(command: str) -> subprocess.CompletedProcess:
+    return subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command],
+        capture_output=True, text=True, timeout=120,
+    )
+
+
+def test_script_gets_exact_arguments_and_returns_its_exit_code():
+    """Quotes in a prompt must survive Windows PowerShell's argument passing; output must not be held back."""
+    args = ['He says "hello there" loudly', "", "plain", "ends with slash \\"]
+    quoted = ", ".join("'" + a + "'" for a in args)
+    result = run_powershell(
+        f". '{ROCM_DIR / 'ardy_env.ps1'}'; $ArdyPython = '{sys.executable}'; "
+        f"Invoke-ArdyScript 'tests\\launch_args_probe.py' @({quoted}); exit $LASTEXITCODE"
+    )
+    assert result.returncode == 3, result.stderr
+    probe = json.loads(next(line for line in result.stdout.splitlines() if line.startswith("{")))
+    assert probe == {"args": args, "unbuffered": "1"}
+
+
+def test_script_output_is_not_piped():
+    """A pipe would make Python buffer its output and PowerShell garble non-ASCII text."""
+    assert "Out-Host" not in (ROCM_DIR / "ardy_env.ps1").read_text(encoding="utf-8")
+
+
+@pytest.mark.gpu
+def test_cpu_encoder_can_be_chosen_after_an_earlier_launch(gpu_device):
+    """Running a launcher inside the user's own window leaves its 8-bit default behind."""
+    env = f". '{ROCM_DIR / 'ardy_env.ps1'}'"
+    result = run_powershell(
+        f'{env}; $first = $env:TEXT_ENCODER_QUANT; $env:TEXT_ENCODER_DEVICE = "cpu"; {env}; '
+        '"FIRST=$first"; "NOW=$env:TEXT_ENCODER_DEVICE/$env:TEXT_ENCODER_QUANT"'
+    )
+    assert "FIRST=8bit" in result.stdout, result.stderr
+    assert "NOW=cpu/" in result.stdout.splitlines()
+
+
+@pytest.mark.gpu
+def test_quant_the_user_chose_is_kept(gpu_device):
+    env = f". '{ROCM_DIR / 'ardy_env.ps1'}'"
+    result = run_powershell(f'{env}; $env:TEXT_ENCODER_QUANT = "4bit"; {env}; "NOW=$env:TEXT_ENCODER_QUANT"')
+    assert "NOW=4bit" in result.stdout.splitlines(), result.stderr
