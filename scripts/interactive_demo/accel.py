@@ -12,6 +12,7 @@ from contextlib import contextmanager
 import torch
 
 HALF_PRECISION = "Half precision (fp16)"
+ONNX_RUNTIME = "ONNX Runtime"
 
 
 def has_triton() -> bool:
@@ -19,11 +20,11 @@ def has_triton() -> bool:
     return importlib.util.find_spec("triton") is not None
 
 
-def acceleration_options(rocm: bool, triton: bool) -> list[str]:
+def acceleration_options(rocm: bool, triton: bool, onnx: bool = False) -> list[str]:
     """Entries of the Acceleration dropdown. TensorRT only runs on NVIDIA GPUs."""
     if not rocm:
         return ["None", "ONNX-TRT (fp16)", "ONNX-TRT (fp32)", "torch.compile"]
-    return ["None", HALF_PRECISION] + (["torch.compile"] if triton else [])
+    return ["None", HALF_PRECISION] + ([ONNX_RUNTIME] if onnx else []) + (["torch.compile"] if triton else [])
 
 
 def initial_acceleration(compile_model: bool, rocm: bool) -> str:
@@ -56,15 +57,18 @@ def restore_on_failure(model):
 
 
 # One generation step, with margin. Slowest p95 on an RX 9070: 174 ms in half precision, 660 ms in full.
-HALF_PRECISION_BUDGET_SECONDS = 0.2
-FULL_PRECISION_BUDGET_SECONDS = 0.7
+FAST_BUDGET_SECONDS = 0.2
+SLOW_BUDGET_SECONDS = 0.7
 UPSTREAM_TRIGGER_FRAMES = 4  # DEFAULT_REPLAN_TRIGGER_THRESH
 
 
-def replan_frames(fps: float, rocm: bool, half_precision: bool) -> tuple[int, int] | None:
-    """(replan buffer, replan trigger threshold) for a model, or None to keep the demo's defaults."""
+def replan_frames(fps: float, rocm: bool, fast: bool) -> tuple[int, int] | None:
+    """(replan buffer, replan trigger threshold) for a model, or None to keep the demo's defaults.
+
+    ``fast``: running in half precision or on ONNX Runtime.
+    """
     if not rocm:
         return None
-    budget = HALF_PRECISION_BUDGET_SECONDS if half_precision else FULL_PRECISION_BUDGET_SECONDS
+    budget = FAST_BUDGET_SECONDS if fast else SLOW_BUDGET_SECONDS
     buffer = math.ceil(budget * fps - 1e-6) - 1
     return buffer, max(buffer, UPSTREAM_TRIGGER_FRAMES)

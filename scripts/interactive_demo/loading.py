@@ -7,7 +7,7 @@
 from ardy.assets import skeleton_asset_path
 from ardy.backend import is_rocm
 
-from .accel import HALF_PRECISION, replan_frames, restore_on_failure
+from .accel import HALF_PRECISION, ONNX_RUNTIME, replan_frames, restore_on_failure
 from .common import *  # noqa: F401,F403
 
 
@@ -219,7 +219,7 @@ class ModelLoadingMixin:
 
         # Optionally accelerate inference with TRT engines or torch.compile
         compile_mode = session.gui_elements.gui_compile_mode.value
-        half_precision = False
+        fast = False
         if compile_mode != "None":
             # Acceleration is an optimization — if it fails (e.g. a TensorRT
             # engine cached by another TensorRT version, driver issues), fall
@@ -291,7 +291,17 @@ class ModelLoadingMixin:
                         from ardy.model.precision import use_half_precision_transformers
 
                         use_half_precision_transformers(model)
-                        half_precision = True
+                        fast = True
+                    elif compile_mode == ONNX_RUNTIME:
+                        from ort_models import ensure_ort_models
+
+                        from ardy.model.ort_engine import use_onnx_runtime
+
+                        max_tok = session.max_window_len // patch
+                        _progress("Preparing ONNX models (a few seconds the first time)...")
+                        paths = ensure_ort_models(model, model_cfg, os.path.join(model_dir, "engines"), max_tok)
+                        use_onnx_runtime(model, *paths)
+                        fast = True
                     else:  # torch.compile
                         _progress("Compiling model (torch.compile) and warming up...")
                         model.compile_denoiser()
@@ -303,7 +313,7 @@ class ModelLoadingMixin:
                 _progress(f"{compile_mode} acceleration failed ({e}); continuing without acceleration.")
 
         # A step takes longer on ROCm than upstream's one-frame buffer allows for.
-        frames = replan_frames(model_fps, rocm=is_rocm(), half_precision=half_precision)
+        frames = replan_frames(model_fps, rocm=is_rocm(), fast=fast)
         if frames is not None:
             session.gui_elements.gui_replan_buffer_size.value = frames[0]
             session.gui_elements.gui_replan_trigger_thresh.value = frames[1]

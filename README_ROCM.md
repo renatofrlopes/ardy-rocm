@@ -94,16 +94,39 @@ The launchers load `rocm\ardy_env.ps1`, which changes only that PowerShell proce
 - **Acceleration** (Model tab): *Half precision (fp16)* is the default. It moves joints by about 3 mm on average
   compared with full precision; some seeds differ more. Choose *None* and press **Load Model** for full precision.
   *torch.compile* appears only when Triton is installed, and is untested here.
+- *ONNX Runtime* (optional) runs the models through DirectML at full precision. Install it once with
+  `.venv-rocm\Scripts\python -m pip install -e ".[onnx-dml]"`, then choose it under **Acceleration** and press
+  **Load Model**. The first load exports the models: a few seconds, and about 1.4 GB per model beside its checkpoint.
+  See the comparison below.
 - **Replan Buffer** and **Replan Trigger Thresh** are set on every model load to cover one step: 0.2 s of frames in
-  half precision, 0.7 s otherwise. A new prompt or waypoint takes effect that much later. If playback jumps or
+  half precision or with ONNX Runtime, 0.7 s otherwise. A new prompt or waypoint takes effect that much later. If playback jumps or
   pauses, raise both.
 
 The command line always generates at full precision.
+
+### Half precision or ONNX Runtime?
+
+Median step times, measured alternately in one run on the RX 9070 with pauses between steps as during playback. The difference is the
+average distance between joints and full-precision PyTorch over 16 seeds.
+
+| | Core: normal / longest window | SOMA: normal / longest window | Joint difference: Core / SOMA |
+|---|---|---|---|
+| PyTorch, fp32 (*None*) | 158 / 288 ms | 160 / 374 ms | 0 / 0 mm |
+| PyTorch, fp16 (default) | 111 / 129 ms | 109 / 137 ms | 2.5 / 1.9 mm |
+| ONNX Runtime, fp32 | 93 / 116 ms | 97 / 145 ms | 0.06 / 0.03 mm |
+| ONNX Runtime, fp16 (not offered) | 100 / 117 ms | 95 / 112 ms | 105 / 5 mm |
+
+*Normal* is playback without waypoints; the longest window is 10 s. ONNX Runtime is the choice for full-precision
+motion in real time. It is not the default because it is only 11 to 17% faster in normal playback (over two runs), and uses about 1.5 GB more VRAM.
+With fp16 it is unreliable: some of Core's attention scores exceed the fp16 range, and one seed moved joints by 1 m.
+`rocm\benchmark_step.py --onnx fp32` (or `fp16`) repeats the timings.
 
 ## What changed from upstream
 
 - `ardy/viz/lbs.py`: skinning without the batched matmul that returns wrong vertices on ROCm 7.2.1 / gfx1201.
 - `ardy/model/precision.py`: half-precision transformers; 32-bit linear layers are up to 8 times slower on this card.
+- `ardy/model/ort_engine.py`, `scripts/ort_models.py`: optional ONNX Runtime (DirectML) engines under upstream's
+  TensorRT wrappers in `ardy/model/trt.py`.
 - `ardy/_compat.py`: import stub, since AMD's Windows PyTorch has no `torch.distributed`.
 - `ardy/model/llm2vec/`, `ardy/model/load_model.py`: 8-bit / 4-bit text encoder; `TEXT_ENCODER_DEVICE` is honored.
 - `scripts/interactive_demo/`: TensorRT hidden on ROCm, and the settings above.

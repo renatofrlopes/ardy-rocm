@@ -62,6 +62,12 @@ trt = [
   "tensorrt-cu12==10.13.0.35",
   "onnx>=1.16",
 ]
+# ONNX Runtime acceleration on AMD GPUs under Windows. All onnxruntime* packages share one module name, so
+# never install this next to another one.
+onnx-dml = [
+  "onnxruntime-directml==1.24.4",
+  "onnx>=1.16,<1.20",
+]
 all = [
   "ardy[demo,trt]",
 ]

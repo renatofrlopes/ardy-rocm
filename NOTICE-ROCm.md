@@ -10,6 +10,7 @@ Each carries the line `# Modified for ROCm support by the ardy-rocm project.`
 
 - `ardy/__init__.py`: installs an import stub on PyTorch builds without `torch.distributed`.
 - `ardy/viz/core_skin.py`, `ardy/viz/soma_skin.py`: skinning math replaced by `ardy.viz.lbs.linear_blend_skin`.
+- `ardy/model/trt.py`: the TensorRT wrappers also accept another engine (ONNX Runtime).
 - `ardy/model/load_model.py`: `TEXT_ENCODER_DEVICE` takes precedence when placing the text encoder.
 - `ardy/model/llm2vec/llm2vec_wrapper.py`: optional 8-bit / 4-bit text encoder on the GPU (`TEXT_ENCODER_QUANT`).
 - `scripts/interactive_demo/embedding_cache.py`: separate cache entries for 8-bit / 4-bit encoders.
@@ -22,7 +23,7 @@ Each carries the line `# Modified for ROCm support by the ardy-rocm project.`
 
 ## Files added
 
-`ardy/_compat.py`, `ardy/backend.py`, `ardy/viz/lbs.py`, `ardy/model/precision.py`, `ardy/model/llm2vec/quantize.py`,
+`ardy/_compat.py`, `ardy/backend.py`, `ardy/viz/lbs.py`, `ardy/model/precision.py`, `ardy/model/ort_engine.py`, `scripts/ort_models.py`, `ardy/model/llm2vec/quantize.py`,
 `scripts/interactive_demo/accel.py`, `rocm/*`, `tests/*`, `.github/workflows/cpu-tests.yml`, `README_ROCM.md`,
 this file, and `docs/superpowers/plans/2026-12-23-ardy-rocm-windows-port.md`.
 

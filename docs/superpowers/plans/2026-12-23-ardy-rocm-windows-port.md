@@ -241,7 +241,9 @@ def test_initial():
 
 ### Task 7 (optional): ONNX Runtime acceleration
 
-**Run only if Task 6's gate says so.** Skipped: see the outcome recorded in Task 6.
+**Run only if Task 6's gate says so.** Skipped at first (see Task 6), then built on request.
+
+**Outcome (2026-12-24, RX 9070):** in fp32, 11 to 17% less time per step than PyTorch fp16 in normal playback and about level in the longest window, with joints within 0.1 mm of full precision on average. That is below Step 9's 20% limit, so it is offered in the demo when installed but is not the default. In fp16 it is no faster in normal playback and unreliable, so it is only available in the benchmark. A second, smaller denoiser engine (Step 7) was needed; Step 8 was not.
 
 Upstream already does the hard parts. `scripts/export_onnx.py` exports the denoiser (guidance included) and decoder to ONNX, and `TRTCFGDenoiser`, `TRTDecoder` and `TRTAutoencoder` in `ardy/model/trt.py` pad every input to one fixed size and slice the result back. They use the engine only through `infer(...)` and `output_names`, so a different engine can sit underneath.
 

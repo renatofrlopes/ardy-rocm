@@ -82,17 +82,22 @@ def test_quantized_text_encoder_has_one_choice():
 @pytest.mark.parametrize("fps, expected", [(30, (5, 5)), (20, (3, 4))])
 def test_replan_frames_cover_a_step_on_rocm(fps, expected):
     """(buffer + 1) frames must last longer than one step (up to 148 ms on an RX 9070) or playback jumps."""
-    buffer, trigger = accel.replan_frames(fps, rocm=True, half_precision=True)
+    buffer, trigger = accel.replan_frames(fps, rocm=True, fast=True)
     assert (buffer, trigger) == expected
     assert (buffer + 1) / fps >= 0.2 and trigger >= buffer
 
 
 def test_replan_frames_unchanged_elsewhere():
-    assert accel.replan_frames(30, rocm=False, half_precision=False) is None
+    assert accel.replan_frames(30, rocm=False, fast=False) is None
 
 
 @pytest.mark.parametrize("fps", [20, 30])
 def test_replan_frames_cover_a_full_precision_step(fps):
     """Full precision took up to 660 ms with a long history; the trigger must rise with the buffer."""
-    buffer, trigger = accel.replan_frames(fps, rocm=True, half_precision=False)
+    buffer, trigger = accel.replan_frames(fps, rocm=True, fast=False)
     assert (buffer + 1) / fps >= 0.7 and trigger >= buffer
+
+
+def test_onnx_is_offered_on_rocm_when_installed():
+    assert accel.acceleration_options(rocm=True, triton=False, onnx=True) == ["None", FP16, accel.ONNX_RUNTIME]
+    assert accel.acceleration_options(rocm=False, triton=False, onnx=True) == UPSTREAM

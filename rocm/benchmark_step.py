@@ -1,13 +1,16 @@
 """Measure how long one autoregressive generation step takes, against the demo's playback budget.
 
-Usage: python rocm/benchmark_step.py --model core|soma [--fp16] [--compile]
+Usage: python rocm/benchmark_step.py --model core|soma [--fp16] [--onnx fp32|fp16] [--compile]
 
 The text encoder is not loaded: prompts are encoded once and cached, so they are not part of a step.
 """
 
 import argparse
+import os
 import statistics
+import sys
 import time
+from pathlib import Path
 
 import torch
 
@@ -54,19 +57,34 @@ def measure(model, history_frames: int, pause: float = 0.0) -> list[float]:
     return times
 
 
+def use_onnx(model, model_cfg, name: str, fp16: bool) -> None:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    from export_onnx import resolve_model_dir
+    from ort_models import ensure_ort_models
+
+    from ardy.model.ort_engine import use_onnx_runtime
+
+    tokens = int(WINDOW_SECONDS * model.motion_rep.fps) // model.num_frames_per_token
+    engines_dir = os.path.join(resolve_model_dir(name, os.environ.get("CHECKPOINTS_DIR")), "engines")
+    use_onnx_runtime(model, *ensure_ort_models(model, model_cfg, engines_dir, tokens, fp16))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", choices=["core", "soma"], default="core")
-    parser.add_argument("--fp16", action="store_true", help="half-precision transformers, the demo's default on ROCm")
+    parser.add_argument("--fp16", action="store_true", help="half-precision PyTorch transformers")
+    parser.add_argument("--onnx", choices=["fp32", "fp16"], help="ONNX Runtime with DirectML")
     parser.add_argument("--compile", action="store_true", help="use torch.compile (needs triton-windows on Windows)")
     args = parser.parse_args()
     if not torch.cuda.is_available():
         raise SystemExit("No GPU found. Run through rocm\\ardy_env.ps1 so the right card is selected.")
 
     print(backend.describe())
-    model = load_model(args.model, device="cuda:0", text_encoder=False)
+    model, model_cfg = load_model(args.model, device="cuda:0", text_encoder=False, return_config=True)
     if args.fp16:
         use_half_precision_transformers(model)
+    if args.onnx:
+        use_onnx(model, model_cfg, args.model, fp16=args.onnx == "fp16")
     if args.compile:
         model.compile_denoiser()
 
@@ -81,7 +99,7 @@ def main() -> None:
             times = sorted(measure(model, history_frames, pause))
             p95 = times[max(0, round(0.95 * len(times)) - 1)]
             print(f"{pace}, {label} ({history_frames} frames): median {statistics.median(times):.0f} ms, p95 {p95:.0f} ms")
-    print(f"peak VRAM: {torch.cuda.max_memory_allocated() / 2**30:.2f} GiB")
+    print(f"peak VRAM in PyTorch (excludes ONNX Runtime): {torch.cuda.max_memory_allocated() / 2**30:.2f} GiB")
 
 
 if __name__ == "__main__":

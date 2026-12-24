@@ -1,5 +1,6 @@
 # SPDX-FileCopyrightText: Copyright (c) 2026 NVIDIA CORPORATION & AFFILIATES. All rights reserved.
 # SPDX-License-Identifier: Apache-2.0
+# Modified for ROCm support by the ardy-rocm project.
 
 """TensorRT engine runtime wrappers with PyTorch-compatible interfaces.
 
@@ -8,6 +9,7 @@ via pre-built TRT engines instead of PyTorch.
 """
 
 import logging
+import os
 from typing import Dict, Optional, Tuple
 
 import numpy as np
@@ -123,6 +125,11 @@ class TRTEngine:
         return outputs
 
 
+def _as_engine(engine):
+    """A path is loaded as a TensorRT engine; any other object is used as the engine itself."""
+    return TRTEngine(engine) if isinstance(engine, (str, os.PathLike)) else engine
+
+
 def _pad_to(tensor: torch.Tensor, target: int, dim: int) -> torch.Tensor:
     """Zero-pad ``tensor`` along ``dim`` to ``target`` size."""
     cur = tensor.shape[dim]
@@ -162,7 +169,7 @@ class TRTCFGDenoiser(nn.Module):
             num_text_tokens: The fixed num_text_tokens the ONNX was traced with.
         """
         super().__init__()
-        self._engine = TRTEngine(engine_path)
+        self._engine = _as_engine(engine_path)
         self._denoiser = denoiser
         self._num_tokens = num_tokens
         self._num_text_tokens = num_text_tokens
@@ -292,7 +299,7 @@ class TRTDecoder(nn.Module):
         num_frames_per_token: int = 4,
     ) -> None:
         super().__init__()
-        self._engine = TRTEngine(engine_path)
+        self._engine = _as_engine(engine_path)
         # decoder_output_dim is accepted for backward compatibility but no longer
         # needed: output shapes are resolved from the engine at inference time.
         self._num_tokens = num_tokens
