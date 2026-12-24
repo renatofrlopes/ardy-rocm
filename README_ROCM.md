@@ -95,9 +95,9 @@ The launchers load `rocm\ardy_env.ps1`, which changes only that PowerShell proce
   compared with full precision; some seeds differ more. Choose *None* and press **Load Model** for full precision.
   *torch.compile* appears only when Triton is installed, and is untested here.
 - *ONNX Runtime* (optional) runs the models through DirectML at full precision. Install it once with
-  `.venv-rocm\Scripts\python -m pip install -e ".[onnx-dml]"`, then choose it under **Acceleration** and press
-  **Load Model**. The first load exports the models: a few seconds, and about 1.4 GB per model beside its checkpoint.
-  See the comparison below.
+  `.venv-rocm\Scripts\python -m pip install "onnxruntime-directml==1.24.4" "onnx>=1.16,<1.20"`,
+  then choose it under **Acceleration** and press **Load Model**. The first load exports the models: a few seconds, and
+  about 1.4 GB per model beside its checkpoint. They are exported again if the weights change. See the comparison below.
 - **Replan Buffer** and **Replan Trigger Thresh** are set on every model load to cover one step: 0.2 s of frames in
   half precision or with ONNX Runtime, 0.7 s otherwise. A new prompt or waypoint takes effect that much later. If playback jumps or
   pauses, raise both.

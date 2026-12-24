@@ -81,7 +81,7 @@ def test_quantized_text_encoder_has_one_choice():
 
 @pytest.mark.parametrize("fps, expected", [(30, (5, 5)), (20, (3, 4))])
 def test_replan_frames_cover_a_step_on_rocm(fps, expected):
-    """(buffer + 1) frames must last longer than one step (up to 148 ms on an RX 9070) or playback jumps."""
+    """(buffer + 1) frames must last longer than one step (p95 up to 193 ms on an RX 9070) or playback jumps."""
     buffer, trigger = accel.replan_frames(fps, rocm=True, fast=True)
     assert (buffer, trigger) == expected
     assert (buffer + 1) / fps >= 0.2 and trigger >= buffer

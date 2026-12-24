@@ -1,6 +1,6 @@
 """Measure how long one autoregressive generation step takes, against the demo's playback budget.
 
-Usage: python rocm/benchmark_step.py --model core|soma [--fp16] [--onnx fp32|fp16] [--compile]
+Usage: python rocm/benchmark_step.py --model core|soma [--fp16 | --onnx fp32|fp16] [--compile]
 
 The text encoder is not loaded: prompts are encoded once and cached, so they are not part of a step.
 """
@@ -72,8 +72,9 @@ def use_onnx(model, model_cfg, name: str, fp16: bool) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--model", choices=["core", "soma"], default="core")
-    parser.add_argument("--fp16", action="store_true", help="half-precision PyTorch transformers")
-    parser.add_argument("--onnx", choices=["fp32", "fp16"], help="ONNX Runtime with DirectML")
+    engine = parser.add_mutually_exclusive_group()
+    engine.add_argument("--fp16", action="store_true", help="half-precision PyTorch transformers")
+    engine.add_argument("--onnx", choices=["fp32", "fp16"], help="ONNX Runtime with DirectML")
     parser.add_argument("--compile", action="store_true", help="use torch.compile (needs triton-windows on Windows)")
     args = parser.parse_args()
     if not torch.cuda.is_available():

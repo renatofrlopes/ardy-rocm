@@ -18,7 +18,7 @@ Each carries the line `# Modified for ROCm support by the ardy-rocm project.`
   choices that fit the machine, half-precision mode, replan buffer sized for ROCm, and full restore of the plain
   model when an acceleration fails.
 - `README.md`: a note at the top pointing to `README_ROCM.md` (Markdown, so it has no comment header).
-- `pyproject.toml`: `test` extra and pytest configuration.
+- `pyproject.toml`: `onnx-dml` and `test` extras and pytest configuration.
 - `.gitignore`: ignores the ROCm virtual environment and local working files (no comment header).
 
 ## Files added

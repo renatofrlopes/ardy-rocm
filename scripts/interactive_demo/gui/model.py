@@ -82,7 +82,7 @@ class GuiModelMixin:
 
             g.gui_compile_mode = client.gui.add_dropdown(
                 "Acceleration",
-                options=acceleration_options(rocm=is_rocm(), triton=has_triton(), onnx=has_directml()),
+                options=acceleration_options(rocm=is_rocm(), triton=has_triton(), onnx=is_rocm() and has_directml()),
                 initial_value=initial_acceleration(self.compile_model, rocm=is_rocm()),
             )
             _text_encoder_options, _text_encoder_initial = text_encoder_choices(

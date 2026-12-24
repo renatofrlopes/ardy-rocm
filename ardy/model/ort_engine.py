@@ -19,9 +19,13 @@ def has_directml() -> bool:
     """Both packages are needed: onnx to export the models, ONNX Runtime with DirectML to run them."""
     if importlib.util.find_spec("onnx") is None or importlib.util.find_spec("onnxruntime") is None:
         return False
-    import onnxruntime
+    try:
+        import onnxruntime
 
-    return DML in onnxruntime.get_available_providers()
+        return DML in onnxruntime.get_available_providers()
+    except Exception as error:  # e.g. a folder left by an uninstall, or a DLL that does not load
+        print(f"ONNX Runtime is installed but not usable: {error}")
+        return False
 
 
 def _to_numpy(tensors: dict[str, torch.Tensor]) -> dict[str, np.ndarray]:
@@ -57,6 +61,7 @@ class OrtEngine:
         self.active_provider = self._session.get_providers()[0]
         if self.active_provider != provider:
             raise RuntimeError(f"ONNX Runtime could not start {provider} and fell back to {self.active_provider}")
+        self._session.disable_fallback()  # otherwise a GPU failure in run() moves the session to the CPU for good
         self._input_names = [i.name for i in self._session.get_inputs()]
         self.output_names = [o.name for o in self._session.get_outputs()]
         self._lock = threading.Lock()  # a DirectML session must not run on two threads at once
