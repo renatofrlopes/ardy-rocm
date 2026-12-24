@@ -5,8 +5,9 @@
 """Part of InteractiveTimelineDemo (split for readability)."""
 
 from ardy.assets import skeleton_asset_path
+from ardy.backend import is_rocm
 
-from .accel import restore_on_failure
+from .accel import HALF_PRECISION, replan_frames, restore_on_failure
 from .common import *  # noqa: F401,F403
 
 
@@ -201,6 +202,12 @@ class ModelLoadingMixin:
 
         session.gui_elements.gui_waypoint_interval.value = 3 * model_fps
 
+        # A step takes longer on ROCm than upstream's one-frame buffer allows for.
+        frames = replan_frames(model_fps, rocm=is_rocm())
+        if frames is not None:
+            session.gui_elements.gui_replan_buffer_size.value = frames[0]
+            session.gui_elements.gui_replan_trigger_thresh.value = frames[1]
+
         # Update timeline fps
         if hasattr(session.client, "timeline"):
             session.client.timeline._fps = model_fps
@@ -285,6 +292,10 @@ class ModelLoadingMixin:
                         # ``model.autoencoder = ...`` would not reach it.
                         model.set_autoencoder(TRTAutoencoder(trt_decoder, model.autoencoder))
                         print("TRT engines loaded.")
+                    elif compile_mode == HALF_PRECISION:
+                        from ardy.model.precision import use_half_precision_transformers
+
+                        use_half_precision_transformers(model)
                     else:  # torch.compile
                         _progress("Compiling model (torch.compile) and warming up...")
                         model.compile_denoiser()

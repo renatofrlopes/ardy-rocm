@@ -235,11 +235,13 @@ def test_initial():
   - Up to 250 ms: on ROCm only, set the smallest replan buffer that covers p95 and document the added reaction delay; skip Task 7.
   - Above 250 ms: try `triton-windows` with `torch.compile`. Keep it only if it is at least 20% faster and passes Task 3's parity tests, then apply this gate again. If still above 250 ms, do Task 7.
 - [ ] **Step 4: Record the numbers and the gate's outcome in this plan,** under this step.
+
+  **Outcome (2026-12-24, RX 9070):** full precision p95 was 530 ms (Core) and 660 ms (SOMA). Profiling showed fp32 linear layers taking up to 8 times as long as fp16 on gfx1201. Running the two transformer stacks in fp16 (`ardy/model/precision.py`, not in the original plan) gives a worst p95 of 141 ms (Core) and 148 ms (SOMA), with joints about 3 mm from full precision on average. Gate: under 250 ms, so the replan buffer was raised and Triton and Task 7 (ONNX) were skipped.
 - [ ] **Step 5: Commit** `rocm: step-time benchmark`
 
 ### Task 7 (optional): ONNX Runtime acceleration
 
-**Run only if Task 6's gate says so.**
+**Run only if Task 6's gate says so.** Skipped: see the outcome recorded in Task 6.
 
 Upstream already does the hard parts. `scripts/export_onnx.py` exports the denoiser (guidance included) and decoder to ONNX, and `TRTCFGDenoiser`, `TRTDecoder` and `TRTAutoencoder` in `ardy/model/trt.py` pad every input to one fixed size and slice the result back. They use the engine only through `infer(...)` and `output_names`, so a different engine can sit underneath.
 

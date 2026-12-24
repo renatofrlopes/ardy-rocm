@@ -111,3 +111,14 @@ def test_launch_env_describes_backend_once(gpu_device):
 def test_utf8_enabled():
     """The demo prints characters (e.g. the infinity sign) that cp1252 consoles cannot encode."""
     assert labelled(run_with_env('"UTF8=$env:PYTHONUTF8"'))["UTF8"] == "1"
+
+
+@pytest.mark.parametrize("launcher", ["generate.ps1", "start_demo.ps1", "visualize.ps1"])
+def test_launcher_fails_when_venv_missing(tmp_path, launcher):
+    script = Path(__file__).resolve().parents[1] / "rocm" / launcher
+    result = subprocess.run(
+        ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(script), "--help"],
+        capture_output=True, text=True, timeout=60, env={**os.environ, "ARDY_VENV": str(tmp_path)},
+    )
+    assert result.returncode != 0
+    assert "setup_venv.ps1" in " ".join((result.stdout + result.stderr).split())

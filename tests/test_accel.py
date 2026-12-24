@@ -13,19 +13,21 @@ spec = importlib.util.spec_from_file_location("accel", SCRIPT)
 accel = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(accel)
 
+FP16 = "Half precision (fp16)"
 UPSTREAM = ["None", "ONNX-TRT (fp16)", "ONNX-TRT (fp32)", "torch.compile"]
 
 
 def test_options():
     assert accel.acceleration_options(rocm=False, triton=False) == UPSTREAM
-    assert accel.acceleration_options(rocm=True, triton=False) == ["None"]
-    assert accel.acceleration_options(rocm=True, triton=True) == ["None", "torch.compile"]
+    assert accel.acceleration_options(rocm=True, triton=False) == ["None", FP16]
+    assert accel.acceleration_options(rocm=True, triton=True) == ["None", FP16, "torch.compile"]
 
 
 def test_initial():
     assert accel.initial_acceleration(True, rocm=False) == "ONNX-TRT (fp16)"
-    assert accel.initial_acceleration(True, rocm=True) == "None"
+    assert accel.initial_acceleration(True, rocm=True) == FP16
     assert accel.initial_acceleration(False, rocm=False) == "None"
+    assert accel.initial_acceleration(False, rocm=True) == "None"
 
 
 def test_failed_acceleration_restores_model():
@@ -75,3 +77,15 @@ def test_text_encoder_choices_without_gpu_or_encoder():
 
 def test_quantized_text_encoder_has_one_choice():
     assert accel.text_encoder_choices(encoder(quant="8bit"), has_gpu=True) == (["cuda / 8bit"], "cuda / 8bit")
+
+
+@pytest.mark.parametrize("fps, expected", [(30, (5, 5)), (20, (3, 4))])
+def test_replan_frames_cover_a_step_on_rocm(fps, expected):
+    """(buffer + 1) frames must last longer than one step (up to 148 ms on an RX 9070) or playback jumps."""
+    buffer, trigger = accel.replan_frames(fps, rocm=True)
+    assert (buffer, trigger) == expected
+    assert (buffer + 1) / fps >= 0.2 and trigger >= buffer
+
+
+def test_replan_frames_unchanged_elsewhere():
+    assert accel.replan_frames(30, rocm=False) is None

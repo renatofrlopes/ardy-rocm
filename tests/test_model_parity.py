@@ -109,17 +109,17 @@ def test_tokenizer_decode(models, monkeypatch, fast_path):
         torch.testing.assert_close(gpu_out[key], cpu_out[key], atol=2e-3, rtol=2e-3)
 
 
-def generate(model, monkeypatch):
+def generate(model, monkeypatch, seed=3):
     """One autoregressive step from the same noise on any device; returns joint positions."""
     real_randn = torch.randn
 
     def cpu_randn(*args, device=None, **kwargs):
         return real_randn(*args, **kwargs).to(device or "cpu")
 
-    text = real_randn(1, 1, TEXT_DIM, generator=torch.Generator().manual_seed(2)).to(model.device)
+    text = real_randn(1, 1, TEXT_DIM, generator=torch.Generator().manual_seed(seed + 100)).to(model.device)
     with monkeypatch.context() as patch, torch.no_grad():
         patch.setattr(torch, "randn", cpu_randn)
-        torch.manual_seed(3)
+        torch.manual_seed(seed)
         motion = model.autoregressive_step(
             num_frames=model.gen_horizon_len,
             num_denoising_steps=STEPS,
@@ -137,3 +137,23 @@ def test_generated_step_parity(models, monkeypatch):
     assert torch.isfinite(gpu_joints).all()
     error = (cpu_joints - gpu_joints).norm(dim=-1).mean().item()
     assert error < 0.01, f"mean joint difference {error:.4f} m"
+
+
+def test_half_precision_step_parity(models, monkeypatch):
+    """The demo's default on ROCm. Averaged over seeds: the odd sample settles on a slightly different motion."""
+    from ardy.model.precision import use_half_precision_transformers
+
+    gpu = models[1]
+    blocks = (gpu.denoiser.model.root_model, gpu.denoiser.model.body_model)
+    originals = [b.seqTransEncoder for b in blocks]
+    seeds = range(8)
+    full = [generate(gpu, monkeypatch, seed) for seed in seeds]
+    try:
+        use_half_precision_transformers(gpu)
+        half = [generate(gpu, monkeypatch, seed) for seed in seeds]
+    finally:
+        for block, original in zip(blocks, originals):
+            block.seqTransEncoder = original
+    assert all(torch.isfinite(joints).all() for joints in half)
+    errors = [(a - b).norm(dim=-1).mean().item() for a, b in zip(full, half)]
+    assert sum(errors) / len(errors) < 0.01, f"mean joint difference per seed (m): {errors}"

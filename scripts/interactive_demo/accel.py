@@ -6,9 +6,12 @@ Kept free of demo imports so it can be unit-tested standalone.
 """
 
 import importlib.util
+import math
 from contextlib import contextmanager
 
 import torch
+
+HALF_PRECISION = "Half precision (fp16)"
 
 
 def has_triton() -> bool:
@@ -20,11 +23,13 @@ def acceleration_options(rocm: bool, triton: bool) -> list[str]:
     """Entries of the Acceleration dropdown. TensorRT only runs on NVIDIA GPUs."""
     if not rocm:
         return ["None", "ONNX-TRT (fp16)", "ONNX-TRT (fp32)", "torch.compile"]
-    return ["None", "torch.compile"] if triton else ["None"]
+    return ["None", HALF_PRECISION] + (["torch.compile"] if triton else [])
 
 
 def initial_acceleration(compile_model: bool, rocm: bool) -> str:
-    return "ONNX-TRT (fp16)" if compile_model and not rocm else "None"
+    if not compile_model:
+        return "None"
+    return HALF_PRECISION if rocm else "ONNX-TRT (fp16)"
 
 
 def text_encoder_choices(encoder, has_gpu: bool) -> tuple[list[str], str]:
@@ -48,3 +53,16 @@ def restore_on_failure(model):
         model.denoiser = denoiser
         model.set_autoencoder(autoencoder)
         raise
+
+
+# One generation step, with margin: p95 is up to 148 ms on an RX 9070 in half precision.
+ROCM_STEP_BUDGET_SECONDS = 0.2
+UPSTREAM_TRIGGER_FRAMES = 4  # DEFAULT_REPLAN_TRIGGER_THRESH
+
+
+def replan_frames(fps: float, rocm: bool) -> tuple[int, int] | None:
+    """(replan buffer, replan trigger threshold) for a model, or None to keep the demo's defaults."""
+    if not rocm:
+        return None
+    buffer = math.ceil(ROCM_STEP_BUDGET_SECONDS * fps - 1e-6) - 1
+    return buffer, max(buffer, UPSTREAM_TRIGGER_FRAMES)
