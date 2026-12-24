@@ -5,7 +5,8 @@
 > It is not affiliated with, endorsed by or supported by NVIDIA or AMD.
 
 This fork runs ARDY's text-to-motion generation (command line and interactive web demo) natively on Windows with
-an AMD Radeon GPU, using AMD's ROCm build of PyTorch. No WSL or Docker is needed.
+an AMD Radeon GPU, using AMD's ROCm build of PyTorch. No WSL or Docker is needed. The demo plays in real time on an
+RX 9070, with optional ONNX Runtime (DirectML) acceleration in place of the NVIDIA-only TensorRT.
 
 **For requirements, setup, launchers and known limits, see [README_ROCM.md](README_ROCM.md).**
 
